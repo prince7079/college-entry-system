@@ -353,7 +353,7 @@ export default function Home() {
               <a href="/login" className="btn btn-primary" style={{ padding: '16px 32px', fontSize: '16px' }}>
                 Admin Login
               </a>
-              <a href="#register" className="btn btn-success" style={{ padding: '16px 32px', fontSize: '16px' }}>
+              <a href="/visitor" className="btn btn-success" style={{ padding: '16px 32px', fontSize: '16px' }}>
                 Register Visitor
               </a>
             </div>

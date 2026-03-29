@@ -21,7 +21,7 @@ const parseAllowedOrigins = () => {
 };
 
 const allowedOrigins = parseAllowedOrigins();
-const corsOrigin = allowedOrigins.includes('http://localhost:3000') ? ['http://localhost:3000'] : (allowedOrigins.includes('*') ? '*' : allowedOrigins);
+const corsOrigin = allowedOrigins.includes('http://localhost:3000') ? ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002', 'http://localhost:3003'] : (allowedOrigins.includes('*') ? '*' : allowedOrigins);
 
 // Middleware
 app.use(helmet());
@@ -97,7 +97,7 @@ const jwt = require('jsonwebtoken');
 const { Server: IOServer } = require('socket.io');
 io = new IOServer(server, {
   cors: {
-    origin: "http://localhost:3000",
+    origin: ["http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003"],
     methods: ['GET', 'POST'],
     credentials: true
   }

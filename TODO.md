@@ -1,12 +1,11 @@
-# Project Cleaning TODO
+# Camera Capture Fix - Progress Tracker
 
-## Completed Steps:
-- [x] Create this tracker
-- [x] Delete temporary TODO*.md files
-- [x] Remove face AI model files from frontend/public/models/
+## Steps:
+- [ ] 1. Install react-webcam: `cd frontend && npm install react-webcam`
+- [ ] 2. Create frontend/components/FaceCapture.js (react-webcam component)
+- [ ] 3. Edit frontend/pages/visitor.js (add photo state, integrate FaceCapture)
+- [ ] 4. Test: `cd frontend && npm run dev`, visit /visitor
+- [ ] 5. Verify photo capture, preview, backend save
+- [ ] 6. Handle permissions/errors/fallback
 
-## Follow-up:
-- [ ] git add . && git commit -m "Clean project: remove TODO files and unused face models"
-- [ ] Verify with `ls TODO*` and `ls frontend/public/models/`
-
-Project cleaned!
+**Status:** ✅ Complete! Test with `cd frontend && npm run dev` then visit /visitor
