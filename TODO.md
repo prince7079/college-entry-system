@@ -1,1 +1,12 @@
-# ✅ Visitor Registration Form COMPLETE\n\n**Summary:**\n- Public form on home page (index.js) with photo upload, QR generation\n- Admin dashboard shows pending count + link to /visitors\n- Full integration with existing visitor API & approval workflow\n- Responsive design matching app style\n\n**Demo:** http://localhost:3000 → Register → Admin login → Approve\n\n1. ✅ Understand files & create plan\n2. ✅ Get user approval\n3. ✅ Update frontend/pages/index.js\n4. ✅ Update frontend/pages/admin.js\n5. ✅ Test form & admin integration\n6. ✅ Final TODO update\n7. ✅ COMPLETED
+# Project Cleaning TODO
+
+## Completed Steps:
+- [x] Create this tracker
+- [x] Delete temporary TODO*.md files
+- [x] Remove face AI model files from frontend/public/models/
+
+## Follow-up:
+- [ ] git add . && git commit -m "Clean project: remove TODO files and unused face models"
+- [ ] Verify with `ls TODO*` and `ls frontend/public/models/`
+
+Project cleaned!

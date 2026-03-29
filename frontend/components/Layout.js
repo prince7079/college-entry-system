@@ -53,7 +53,7 @@ const Navbar = () => {
             <FiUsers style={{ marginRight: '4px' }} /> Visitors
           </Link>
           <Link href="/scan" style={{ ...styles.navLink, ...(router.pathname === '/scan' ? styles.navLinkActive : {}) }}>
-            <FiCamera style={{ marginRight: '4px' }} /> Scan
+            <FiCamera style={{ marginRight: '4px' }} /> Entry/Exit
           </Link>
           <button onClick={toggleDarkMode} style={styles.themeBtn} title="Toggle dark mode">
             {darkMode ? <FiSun size={18} /> : <FiMoon size={18} />}

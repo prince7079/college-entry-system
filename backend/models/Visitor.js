@@ -18,6 +18,10 @@ const visitorSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  tax: {
+    type: String,
+    trim: true
+  },
   aadharNumber: {
     type: String,
     trim: true

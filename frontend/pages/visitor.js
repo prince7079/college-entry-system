@@ -142,21 +142,45 @@ export default function VisitorForm() {
                   </div>
                 ) : (
                   <div style={styles.biometricButtons}>
-                    <button 
-                      type="button" 
-                      onClick={() => setShowFaceRecognition(true)} 
+                    <input
+                      type="file"
+                      accept="image/*"
+                      id="photo-upload"
+                      onChange={(e) => {
+                        const file = e.target.files[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onloadend = () => {
+                            setPhoto(reader.result);
+                            setFaceDescriptor([]); // No AI
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                      style={{ display: 'none' }}
+                    />
+                    <label 
+                      htmlFor="photo-upload"
                       className="btn btn-outline"
-                      style={styles.biometricBtn}
+                      style={{ ...styles.biometricBtn, marginBottom: '8px', cursor: 'pointer', textAlign: 'center' }}
                     >
-                      <FiCamera style={{ marginRight: '8px' }} /> Capture Face (AI)
-                    </button>
+                      <FiCamera style={{ marginRight: '8px' }} /> Upload Photo
+                    </label>
                     <button 
                       type="button" 
                       onClick={() => setShowCamera(true)} 
                       className="btn btn-secondary"
-                      style={{ ...styles.biometricBtn, marginTop: '8px' }}
+                      style={{ ...styles.biometricBtn, marginBottom: '8px' }}
                     >
-                      <FiCamera style={{ marginRight: '8px' }} /> Capture Photo
+                      <FiCamera style={{ marginRight: '8px' }} /> Live Capture
+                    </button>
+                    <button 
+                      type="button" 
+                      onClick={() => setShowFaceRecognition(true)} 
+                      className="btn btn-primary"
+                      style={styles.biometricBtn}
+                    >
+                      <FiCamera style={{ marginRight: '8px' }} /> AI Face Recognition
                     </button>
                   </div>
                 )}
@@ -329,11 +353,11 @@ export default function VisitorForm() {
         <CameraModal onCapture={handlePhotoTaken} onClose={() => setShowCamera(false)} />
       )}
 
-      {/* Face Recognition Modal */}
+      {/* Face Recognition Modal - AI-powered face detection and capture */}
       {showFaceRecognition && (
-        <FaceRecognition 
-          onCapture={handleFaceCapture} 
-          onClose={() => setShowFaceRecognition(false)} 
+        <FaceRecognition
+          onCapture={handleFaceCapture}
+          onClose={() => setShowFaceRecognition(false)}
         />
       )}
 
@@ -350,17 +374,34 @@ export default function VisitorForm() {
 
 function CameraModal({ onCapture, onClose }) {
   const videoRef = useRef(null);
+  const canvasRef = useRef(null);
   const [stream, setStream] = useState(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [preview, setPreview] = useState(null);
 
   useEffect(() => {
-    navigator.mediaDevices.getUserMedia({ video: true })
-      .then(s => {
+    const initCamera = async () => {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ 
+          video: { 
+            facingMode: 'user',
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          } 
+        });
         setStream(s);
         if (videoRef.current) {
           videoRef.current.srcObject = s;
+          setCameraActive(true);
         }
-      })
-      .catch(err => console.error('Camera error:', err));
+      } catch (err) {
+        console.error('Camera error:', err);
+        alert('Unable to access camera. Please grant permission.');
+        onClose();
+      }
+    };
+
+    initCamera();
 
     return () => {
       if (stream) {
@@ -373,25 +414,106 @@ function CameraModal({ onCapture, onClose }) {
     if (!videoRef.current) return;
     
     const video = videoRef.current;
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
-    canvas.getContext('2d').drawImage(video, 0, 0);
-    const photoData = canvas.toDataURL('image/jpeg', 0.8);
-    onCapture(photoData);
+    const canvas = canvasRef.current || document.createElement('canvas');
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+    const photoData = canvas.toDataURL('image/jpeg', 0.95);
+    
+    // Show preview
+    setPreview(photoData);
+  };
+
+  const handleConfirm = () => {
+    if (preview) {
+      onCapture(preview);
+      // Stop all tracks
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    }
+  };
+
+  const handleRetake = () => {
+    setPreview(null);
   };
 
   return (
     <div style={modalStyles.overlay}>
-      <div style={modalStyles.modal}>
-        <h3 style={modalStyles.title}>Take Photo</h3>
-        <div style={modalStyles.videoContainer}>
-          <video ref={videoRef} autoPlay playsInline style={modalStyles.video} />
+      <div style={modalStyles.largeModal}>
+        <div style={modalStyles.header}>
+          <h3 style={modalStyles.title}>Live Photo Capture</h3>
+          <button 
+            onClick={onClose} 
+            style={modalStyles.closeBtn}
+            type="button"
+          >
+            ✕
+          </button>
         </div>
-        <div style={modalStyles.buttons}>
-          <button onClick={handleCapture} className="btn btn-primary">Capture</button>
-          <button onClick={onClose} className="btn btn-secondary">Cancel</button>
-        </div>
+
+        {!preview ? (
+          <>
+            <div style={modalStyles.videoContainer}>
+              <video 
+                ref={videoRef} 
+                autoPlay 
+                playsInline 
+                style={modalStyles.video} 
+              />
+              {cameraActive && (
+                <div style={modalStyles.captureOverlay}>
+                  <div style={modalStyles.facingGuide}>
+                    <div style={modalStyles.focusCircle} />
+                    <p style={modalStyles.guideText}>Position your face in the circle</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div style={modalStyles.buttons}>
+              <button 
+                onClick={handleCapture} 
+                className="btn btn-primary"
+                style={modalStyles.primaryBtn}
+              >
+                <FiCamera style={{ marginRight: '8px' }} /> Capture Photo
+              </button>
+              <button 
+                onClick={onClose} 
+                className="btn btn-secondary"
+                style={modalStyles.secondaryBtn}
+              >
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={modalStyles.previewContainer}>
+              <img src={preview} alt="Captured" style={modalStyles.previewImage} />
+              <div style={modalStyles.previewBadge}>
+                <FiCheck size={16} color="white" /> Photo Captured
+              </div>
+            </div>
+            <div style={modalStyles.buttons}>
+              <button 
+                onClick={handleConfirm} 
+                className="btn btn-primary"
+                style={modalStyles.primaryBtn}
+              >
+                <FiCheck style={{ marginRight: '8px' }} /> Use Photo
+              </button>
+              <button 
+                onClick={handleRetake} 
+                className="btn btn-secondary"
+                style={modalStyles.secondaryBtn}
+              >
+                Retake Photo
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -562,11 +684,43 @@ const modalStyles = {
     left: 0,
     right: 0,
     bottom: 0,
-    background: 'rgba(0, 0, 0, 0.8)',
+    background: 'rgba(0, 0, 0, 0.9)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,
+  },
+  largeModal: {
+    background: 'white',
+    borderRadius: '16px',
+    padding: '24px',
+    maxWidth: '600px',
+    width: '95%',
+    maxHeight: '90vh',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3)',
+  },
+  header: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  closeBtn: {
+    background: 'none',
+    border: 'none',
+    fontSize: '24px',
+    color: '#64748b',
+    cursor: 'pointer',
+    padding: '0',
+    width: '32px',
+    height: '32px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: '8px',
+    transition: 'background 0.2s',
   },
   modal: {
     background: 'white',
@@ -576,25 +730,96 @@ const modalStyles = {
     width: '90%',
   },
   title: {
-    fontSize: '18px',
+    fontSize: '20px',
     fontWeight: '600',
-    marginBottom: '16px',
-    textAlign: 'center',
+    marginBottom: '0',
+    textAlign: 'left',
+    color: '#1e293b',
   },
   videoContainer: {
     background: '#000',
-    borderRadius: '8px',
+    borderRadius: '12px',
     overflow: 'hidden',
     marginBottom: '16px',
+    position: 'relative',
+    aspectRatio: '16 / 9',
   },
   video: {
     width: '100%',
+    height: '100%',
     display: 'block',
+    objectFit: 'cover',
+  },
+  captureOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    pointerEvents: 'none',
+  },
+  facingGuide: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '20px',
+  },
+  focusCircle: {
+    width: '200px',
+    height: '200px',
+    borderRadius: '50%',
+    border: '3px solid rgba(255, 255, 255, 0.6)',
+    boxShadow: '0 0 30px rgba(0, 255, 100, 0.3)',
+    animation: 'pulse 2s infinite',
+  },
+  guideText: {
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: '14px',
+    fontWeight: '500',
+    margin: '0',
+  },
+  previewContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '12px',
+    borderRadius: '12px',
+    overflow: 'hidden',
+    background: '#f8fafc',
+    padding: '16px',
+  },
+  previewImage: {
+    width: '100%',
+    borderRadius: '8px',
+    maxHeight: '400px',
+    objectFit: 'cover',
+    border: '2px solid #e2e8f0',
+  },
+  previewBadge: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    background: '#10b981',
+    color: 'white',
+    padding: '8px 16px',
+    borderRadius: '20px',
+    fontSize: '14px',
+    fontWeight: '500',
   },
   buttons: {
     display: 'flex',
     gap: '12px',
     justifyContent: 'center',
+  },
+  primaryBtn: {
+    flex: 1,
+  },
+  secondaryBtn: {
+    flex: 1,
   },
 };
 
