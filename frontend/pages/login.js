@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/router';
+import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { FiGrid, FiMail, FiLock, FiArrowRight } from 'react-icons/fi';
 
@@ -62,7 +63,7 @@ export default function Login() {
                 className="form-input"
                 style={styles.inputWithIcon}
                 required
-                placeholder="admin@college.com"
+                placeholder="Enter your email"
               />
             </div>
           </div>
@@ -101,12 +102,12 @@ export default function Login() {
 
         <div style={styles.footer}>
           <p style={{ fontSize: '14px', color: 'var(--text-light)' }}>
-            Demo: admin@college.com / password123
+            
           </p>
         </div>
         
         <div style={styles.backLink}>
-          <a href="/" style={styles.backLinkText}>← Back to Home</a>
+          <Link href="/" style={styles.backLinkText}>← Back to Home</Link>
         </div>
       </div>
     </div>
@@ -152,4 +153,3 @@ const styles = {
     transition: 'color 0.2s',
   },
 };
-

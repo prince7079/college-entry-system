@@ -6,18 +6,25 @@ const FaceRecognition = ({ onCapture, onClose }) => {
   const canvasRef = useRef();
   const [initializing, setInitializing] = useState(true);
   const [detections, setDetections] = useState(null);
+  const [error, setError] = useState('');
+  const [modelsLoaded, setModelsLoaded] = useState(false);
 const faceMatcher = useRef(null);
 
   useEffect(() => {
     const loadModels = async () => {
       try {
-        await faceapi.nets.tinyFaceDetector.loadFromUri('/models');
-        await faceapi.nets.faceLandmark68Net.loadFromUri('/models');
-        await faceapi.nets.faceRecognitionNet.loadFromUri('/models');
+        const base = typeof window !== 'undefined' ? window.location.origin : '';
+        const modelsPath = `${base}/models`;
+        await faceapi.nets.tinyFaceDetector.loadFromUri(modelsPath);
+        await faceapi.nets.faceLandmark68Net.loadFromUri(modelsPath);
+        await faceapi.nets.faceRecognitionNet.loadFromUri(modelsPath);
+        setModelsLoaded(true);
         setInitializing(false);
       } catch (error) {
         console.error('FaceAPI models failed to load:', error);
-        onClose();
+        setModelsLoaded(false);
+        setError('Face models failed to load. Check that /models files are served and reload.');
+        setInitializing(false);
       }
     };
 
@@ -31,6 +38,7 @@ const faceMatcher = useRef(null);
   }, [onClose]);
 
   const startVideo = useCallback(async () => {
+    if (!modelsLoaded) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: {} });
       videoRef.current.srcObject = stream;
@@ -40,13 +48,14 @@ const faceMatcher = useRef(null);
       };
     } catch (error) {
       console.error('Camera access denied:', error);
+      setError('Camera access denied. Please allow camera permission and retry.');
     }
   }, []);
 
 const detectFaces = useCallback(async () => {
-    if (initializing || !videoRef.current) return;
+    if (initializing || !modelsLoaded || !videoRef.current) return;
 
-    const detections = await faceapi.detectAllFaces(videoRef.current, new faceapi.TinyFaceDetectorOptions())
+    const detections = await faceapi.detectAllFaces(videoRef.current, new faceapi.TinyFaceDetectorOptions({ inputSize: 512, scoreThreshold: 0.5 }))
       .withFaceLandmarks()
       .withFaceDescriptors();
 
@@ -63,12 +72,12 @@ const detectFaces = useCallback(async () => {
   }, [initializing, onCapture]);
 
   useEffect(() => {
-    if (!initializing) {
+    if (!initializing && modelsLoaded) {
       startVideo();
       const interval = setInterval(detectFaces, 1000);
       return () => clearInterval(interval);
     }
-  }, [initializing, startVideo, detectFaces]);
+  }, [initializing, modelsLoaded, startVideo, detectFaces]);
 
   if (initializing) {
     return <div>Loading face recognition...</div>;
@@ -76,6 +85,11 @@ const detectFaces = useCallback(async () => {
 
   return (
     <div className="face-recognition">
+      {error && (
+        <div style={{ color: '#dc2626', marginBottom: '8px' }}>
+          {error} <button onClick={() => { setError(''); startVideo(); }}>Retry</button>
+        </div>
+      )}
       <video ref={videoRef} style={{width: '320px', height: '240px'}} />
       <div>Looking for faces...</div>
       {detections && <div>Face detected!</div>}
@@ -85,4 +99,3 @@ const detectFaces = useCallback(async () => {
 };
 
 export default FaceRecognition;
-

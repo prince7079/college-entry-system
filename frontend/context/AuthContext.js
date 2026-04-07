@@ -33,7 +33,8 @@ export const AuthProvider = ({ children }) => {
     });
 
     client.on('connect', () => console.log('socket connected', client.id));
-    client.on('disconnect', () => console.log('socket disconnected'));
+    client.on('disconnect', (reason) => console.log('socket disconnected', reason));
+    client.on('connect_error', (error) => console.log('socket connect error', error.message));
     setSocket(client);
 
     return () => {

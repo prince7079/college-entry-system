@@ -4,6 +4,10 @@ const router = express.Router();
 const Visitor = require('../models/Visitor');
 const EntryLog = require('../models/EntryLog');
 const { protect } = require('../middleware/auth');
+const fetch = require('node-fetch');
+
+// Python face microservice endpoint (default localhost:8000)
+const PY_FACE_URL = process.env.PY_FACE_URL || 'http://127.0.0.1:8000';
 
 // Euclidean distance for face descriptor matching
 const euclideanDistance = (arr1, arr2) => {
@@ -16,8 +20,8 @@ const euclideanDistance = (arr1, arr2) => {
 };
 
 // Face verification threshold (0.6 is standard for face-api.js)
-// Using 0.6 as standard threshold - lower = more strict
-const FACE_THRESHOLD = 0.6;
+// Using 0.8 as threshold - higher = less strict (more false positives)
+const FACE_THRESHOLD = 0.8;
 
 // Fingerprint matching threshold (similarity score)
 const FINGERPRINT_THRESHOLD = 0.7;
@@ -157,11 +161,36 @@ router.post('/exit', protect, async (req, res) => {
   }
 });
 
-// Face verification endpoint with proper matching
-router.post('/verify/face', protect, async (req, res) => {
+// Shared face verification handler so we can expose multiple paths
+const handleFaceVerify = async (req, res) => {
   try {
-    const { faceDescriptor } = req.body;
-    
+    const { faceDescriptor, image } = req.body;
+
+    // Path A: base64 image -> Python service
+    if (image) {
+      try {
+        const pyRes = await fetch(`${PY_FACE_URL}/verify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image }),
+        });
+        const data = await pyRes.json();
+        if (!pyRes.ok) {
+          return res.status(pyRes.status).json({ verified: false, message: data.error || 'Face not recognized' });
+        }
+        return res.json({
+          verified: !!data.match,
+          match: data.match || null,
+          distance: data.distance,
+          raw: data,
+        });
+      } catch (err) {
+        console.error('[FACE VERIFY] Python service error:', err.message);
+        return res.status(502).json({ verified: false, message: 'Face service unavailable' });
+      }
+    }
+
+    // Path B: descriptor provided by face-api.js
     console.log('[FACE VERIFY] Received face descriptor:', faceDescriptor ? `length=${faceDescriptor.length}` : 'null/undefined');
     
     if (!faceDescriptor || faceDescriptor.length === 0) {
@@ -211,7 +240,7 @@ router.post('/verify/face', protect, async (req, res) => {
       return res.status(404).json({ verified: false, message: 'Face not recognized' });
     }
 
-    console.log(`[FACE VERIFY] MATCH FOUND: ${bestMatch.name} with confidence ${(1 - (bestDistance / FACE_THRESHOLD)).toFixed(2)}`);
+    console.log(`[FACE VERIFY] MATCH FOUND: ${bestMatch.name} with distance ${(bestDistance).toFixed(4)} (threshold: ${FACE_THRESHOLD})`);
 
     const existingEntry = await EntryLog.findOne({
       visitorId: bestMatch._id,
@@ -221,6 +250,7 @@ router.post('/verify/face', protect, async (req, res) => {
     res.json({
       verified: true,
       matchConfidence: 1 - (bestDistance / FACE_THRESHOLD),
+      matchDistance: bestDistance,
       qrCode: bestMatch.qrCode,
       visitor: {
         _id: bestMatch._id,
@@ -238,6 +268,14 @@ router.post('/verify/face', protect, async (req, res) => {
     console.error(error);
     res.status(500).json({ message: 'Server error' });
   }
+};
+
+// Face verification endpoints
+router.post('/verify/face', protect, handleFaceVerify);
+router.post('/verify/face-image', protect, (req, res) => {
+  // Accept alternative field names from frontend
+  req.body.image = req.body.image || req.body.photo || req.body.frame;
+  return handleFaceVerify(req, res);
 });
 
 // Thumbprint verification endpoint
@@ -433,4 +471,3 @@ router.post('/verify', protect, async (req, res) => {
 });
 
 module.exports = router;
-

@@ -30,30 +30,48 @@ export default function AdminDashboard() {
       return;
     }
 
+    let debounceTimer;
+
     const onEntry = (payload) => {
+      console.log('[Socket] Entry received:', payload?.entryLog?.visitorId);
       setRecentLogs((prev) => [payload.entryLog, ...(prev || []).slice(0, 9)]);
-      fetchData();
+      
+      // Debounce API call by 1 second to avoid rapid re-fetches
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        console.log('[API] Fetching data after entry event');
+        fetchData();
+      }, 1000);
     };
 
     const onExit = () => {
-      fetchData();
+      console.log('[Socket] Exit received');
+      
+      // Debounce API call by 1 second
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        console.log('[API] Fetching data after exit event');
+        fetchData();
+      }, 1000);
     };
 
     socket.on('entry', onEntry);
     socket.on('exit', onExit);
 
     return () => {
+      clearTimeout(debounceTimer);
       socket.off('entry', onEntry);
       socket.off('exit', onExit);
     };
   }, [socket]);
 
   const fetchData = async () => {
+    console.log('[Admin] fetchData() called');
     try {
       const [statsData, logsData, visitorsData] = await Promise.all([
-        api.get('/entry/stats'),
-        api.get('/entry/logs?limit=10'),
-        api.get('/visitor')
+        api.get('/entry/stats').then(d => { console.log('[API] /entry/stats OK'); return d; }),
+        api.get('/entry/logs?limit=10').then(d => { console.log('[API] /entry/logs OK'); return d; }),
+        api.get('/visitor').then(d => { console.log('[API] /visitor OK'); return d; })
       ]);
       setStats(statsData);
       setRecentLogs(logsData.logs);
@@ -61,8 +79,9 @@ export default function AdminDashboard() {
       // Count pending visitors for dashboard
       const pendingVisitors = visitorsData.filter(v => v.status === 'pending');
       setPendingCount(pendingVisitors.length);
+      console.log('[Admin] Pending visitors count:', pendingVisitors.length);
     } catch (error) {
-      console.error('Error fetching data:', error);
+      console.error('[Admin] Error fetching data:', error.message);
     } finally {
       setLoading(false);
     }
@@ -108,7 +127,7 @@ export default function AdminDashboard() {
           <div style={styles.statIcon}>
             <FiCalendar size={24} />
           </div>
-          <h3>Today's Visitors</h3>
+          <h3>Today&apos;s Visitors</h3>
           <div className="value">{stats?.todayVisitors || 0}</div>
           <div style={styles.statTrend}>
             <FiTrendingUp size={14} /> +12% from yesterday

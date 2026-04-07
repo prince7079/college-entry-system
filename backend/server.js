@@ -5,6 +5,7 @@ const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const rateLimit = require('express-rate-limit');
 
 // Load env vars
 dotenv.config();
@@ -16,16 +17,39 @@ const app = express();
 
 const parseAllowedOrigins = () => {
   const raw = process.env.FRONTEND_ORIGIN;
-  if (!raw) return process.env.NODE_ENV === 'production' ? [] : ['*'];
+  if (!raw) return process.env.NODE_ENV === 'production' ? [] : ['http://localhost:3000'];
   return raw.split(',').map((item) => item.trim()).filter(Boolean);
 };
 
 const allowedOrigins = parseAllowedOrigins();
-const corsOrigin = allowedOrigins.includes('http://localhost:3000') ? ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002', 'http://localhost:3003'] : (allowedOrigins.includes('*') ? '*' : allowedOrigins);
+const corsOrigin = allowedOrigins.includes('http://localhost:3000')
+  ? ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002', 'http://localhost:3003']
+  : (allowedOrigins.includes('*') ? '*' : allowedOrigins);
+
+const corsOptions = corsOrigin === '*' ? { origin: true } : { origin: corsOrigin };
 
 // Middleware
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(helmet());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+
+// Basic rate limits for public-facing endpoints
+const visitorLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 300, // Increased from 20 to 300 (20 per minute avg)
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use('/api/visitor', visitorLimiter);
+app.use('/api/auth', authLimiter);
 
 // Configure CORS allowed origins from env (comma-separated)
 app.use(cors(corsOrigin ? { origin: corsOrigin } : {}));

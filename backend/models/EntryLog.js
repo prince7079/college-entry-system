@@ -23,12 +23,12 @@ const entryLogSchema = new mongoose.Schema({
   },
   entryMethod: {
     type: String,
-    enum: ['qr', 'face', 'manual'],
+    enum: ['qr', 'face', 'thumbprint', 'manual'],
     default: 'qr'
   },
   exitMethod: {
     type: String,
-    enum: ['qr', 'face', 'manual'],
+    enum: ['qr', 'face', 'thumbprint', 'manual'],
     default: 'qr'
   },
   entryPhoto: {
@@ -64,4 +64,3 @@ entryLogSchema.index({ visitorId: 1 });
 entryLogSchema.index({ status: 1 });
 
 module.exports = mongoose.model('EntryLog', entryLogSchema);
-

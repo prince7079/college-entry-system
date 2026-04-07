@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import Webcam from 'react-webcam';
+import * as faceapi from 'face-api.js';
 
 const FaceCapture = ({ onCapture, onClose }) => {
   const [showCamera, setShowCamera] = useState(false);
@@ -7,6 +8,7 @@ const FaceCapture = ({ onCapture, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [fileImage, setFileImage] = useState(null);
+  const [modelsLoaded, setModelsLoaded] = useState(false);
   const webcamRef = useRef(null);
   const fileInputRef = useRef(null);
   const streamRef = useRef(null);
@@ -25,6 +27,43 @@ const FaceCapture = ({ onCapture, onClose }) => {
       }
     };
   }, []);
+
+  // Load face-api models once
+  useEffect(() => {
+    const loadModels = async () => {
+      try {
+        const base = typeof window !== 'undefined' ? window.location.origin : '';
+        const modelsPath = `${base}/models`;
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(modelsPath),
+          faceapi.nets.faceLandmark68Net.loadFromUri(modelsPath),
+          faceapi.nets.faceRecognitionNet.loadFromUri(modelsPath),
+        ]);
+        setModelsLoaded(true);
+      } catch (err) {
+        // Don’t block the camera; just skip descriptors
+        console.warn('Face-api models could not be loaded, continuing without descriptors', err);
+        setModelsLoaded(false);
+      }
+    };
+    loadModels();
+  }, []);
+
+  const extractDescriptorFromImage = useCallback(async (dataUrl) => {
+    if (!modelsLoaded) return null;
+    try {
+      const img = await faceapi.fetchImage(dataUrl);
+      const detection = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 512, scoreThreshold: 0.5 }))
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+      if (detection?.descriptor) {
+        return Array.from(detection.descriptor);
+      }
+    } catch (err) {
+      console.error('Face detection error:', err);
+    }
+    return null;
+  }, [modelsLoaded]);
 
   const startCamera = useCallback(async () => {
     try {
@@ -49,15 +88,25 @@ const FaceCapture = ({ onCapture, onClose }) => {
     }
   }, []);
 
-  const capturePhoto = useCallback(() => {
-    if (webcamRef.current) {
-      const imageSrc = webcamRef.current.getScreenshot();
-      if (imageSrc) {
-        setCapturedImage(imageSrc);
-        onCapture({ photo: imageSrc });
-      }
+  const capturePhoto = useCallback(async () => {
+    if (!webcamRef.current) return;
+    setLoading(true);
+    const imageSrc = webcamRef.current.getScreenshot();
+    if (!imageSrc) {
+      setError('Unable to capture image. Please try again.');
+      setLoading(false);
+      return;
     }
-  }, [webcamRef, onCapture]);
+    const descriptor = await extractDescriptorFromImage(imageSrc);
+    setCapturedImage(imageSrc);
+    if (!descriptor && modelsLoaded) {
+      setError('No face detected. Photo saved without face data.');
+    } else {
+      setError('');
+    }
+    onCapture({ photo: imageSrc, faceDescriptor: descriptor || [] });
+    setLoading(false);
+  }, [extractDescriptorFromImage, onCapture, modelsLoaded]);
 
   const closeCamera = useCallback(() => {
     setShowCamera(false);
@@ -68,6 +117,12 @@ const FaceCapture = ({ onCapture, onClose }) => {
     }
   }, []);
 
+  // Auto-start camera when modal mounts (best-effort)
+  useEffect(() => {
+    startCamera();
+    return () => closeCamera();
+  }, [startCamera, closeCamera]);
+
   const retake = useCallback(() => {
     setCapturedImage(null);
     setFileImage(null);
@@ -75,7 +130,7 @@ const FaceCapture = ({ onCapture, onClose }) => {
     setTimeout(() => startCamera(), 100);
   }, [closeCamera, startCamera]);
 
-  const handleFileUpload = useCallback((e) => {
+  const handleFileUpload = useCallback(async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -90,13 +145,19 @@ const FaceCapture = ({ onCapture, onClose }) => {
     }
 
     const reader = new FileReader();
-    reader.onloadend = () => {
+    reader.onloadend = async () => {
       const dataUrl = reader.result;
+      const descriptor = await extractDescriptorFromImage(dataUrl);
       setFileImage(dataUrl);
-      onCapture({ photo: dataUrl });
+      if (!descriptor && modelsLoaded) {
+        setError('No face detected in uploaded photo. Saved without face data.');
+      } else {
+        setError('');
+      }
+      onCapture({ photo: dataUrl, faceDescriptor: descriptor || [] });
     };
     reader.readAsDataURL(file);
-  }, [onCapture]);
+  }, [extractDescriptorFromImage, onCapture, modelsLoaded]);
 
   // Loading state
   if (loading) {
@@ -397,8 +458,8 @@ const FaceCapture = ({ onCapture, onClose }) => {
                   <div style={{
                     width: '12rem',
                     height: '9rem',
-                    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                    backdropFilter: 'blur(4px)',
+                    backgroundColor: 'transparent',
+                    backdropFilter: 'none',
                     borderRadius: '0.75rem',
                     border: '2px solid rgba(59, 130, 246, 0.5)',
                     boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.1)'

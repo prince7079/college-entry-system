@@ -8,7 +8,7 @@ import { IoFingerPrint } from 'react-icons/io5';
 
 // Dynamic imports for scanner components to avoid SSR issues
 const QRScanner = dynamic(() => import('@/components/QRScanner'), { ssr: false });
-const FaceRecognition = dynamic(() => import('@/components/FaceRecognition'), { ssr: false });
+const FaceCapture = dynamic(() => import('@/components/FaceCapture'), { ssr: false });
 const ThumbprintCapture = dynamic(() => import('@/components/ThumbprintCapture'), { ssr: false });
 
 export default function Scan() {
@@ -115,7 +115,7 @@ export default function Scan() {
 
     try {
       // Get face descriptor from captured data
-      const faceDescriptor = faceData.descriptor;
+      const faceDescriptor = faceData.faceDescriptor;
       
       if (!faceDescriptor || faceDescriptor.length === 0) {
         throw new Error('No face detected');
@@ -464,7 +464,7 @@ export default function Scan() {
 
       {/* Face Capture Modal */}
       {showFaceCapture && (
-        <FaceRecognition 
+        <FaceCapture 
           onCapture={handleFaceCapture} 
           onClose={() => setShowFaceCapture(false)} 
         />

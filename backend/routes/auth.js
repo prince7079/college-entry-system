@@ -14,6 +14,35 @@ const generateToken = (id) => {
 router.post('/register', async (req, res) => {
   try {
     const { name, email, password, role, department } = req.body;
+
+    // Basic input validation
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: 'Name, email and password are required' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+
+    // Only allow open registration for the first user; afterwards, require admin token
+    const existingUsers = await User.countDocuments();
+    if (existingUsers > 0) {
+      try {
+        const authHeader = req.headers.authorization || '';
+        if (!authHeader.startsWith('Bearer ')) {
+          return res.status(403).json({ message: 'Admin authorization required to create users' });
+        }
+        const token = authHeader.split(' ')[1];
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'college-entry-secret-key');
+        const requester = await User.findById(decoded.id);
+        if (!requester || requester.role !== 'admin') {
+          return res.status(403).json({ message: 'Only admins can create new users' });
+        }
+      } catch (err) {
+        console.error('Registration auth error:', err.message);
+        return res.status(403).json({ message: 'Invalid admin token' });
+      }
+    }
+
     const userExists = await User.findOne({ email });
     if (userExists) {
       return res.status(400).json({ message: 'User already exists' });
@@ -84,4 +113,3 @@ router.get('/users', protect, async (req, res) => {
 });
 
 module.exports = router;
-

@@ -5,6 +5,34 @@ const QRCode = require('qrcode');
 const { v4: uuidv4 } = require('uuid');
 const Visitor = require('../models/Visitor');
 const { protect, admin } = require('../middleware/auth');
+const { registerVisitorSimple } = require('../controllers/visitorController');
+
+const MAX_BASE64_LEN = 7_000_000; // ~5MB binary when base64 encoded
+const VALID_PURPOSES = ['official', 'personal', 'interview', 'meeting', 'delivery', 'other'];
+
+const validateVisitorPayload = (body) => {
+  const errors = [];
+  const { name, email, phone, purpose, personToMeet, photo, faceDescriptor, thumbprint, thumbprintTemplate } = body || {};
+  if (!name || !email || !phone || !purpose || !personToMeet) {
+    errors.push('name, email, phone, purpose and personToMeet are required');
+  }
+  if (purpose && !VALID_PURPOSES.includes(purpose)) {
+    errors.push('purpose must be one of ' + VALID_PURPOSES.join(', '));
+  }
+  if (photo && photo.length > MAX_BASE64_LEN) {
+    errors.push('photo is too large (max 5MB)');
+  }
+  if (thumbprint && thumbprint.length > MAX_BASE64_LEN) {
+    errors.push('thumbprint image is too large (max 5MB)');
+  }
+  if (faceDescriptor && Array.isArray(faceDescriptor) && faceDescriptor.length > 256) {
+    errors.push('faceDescriptor is malformed');
+  }
+  if (thumbprintTemplate && !Array.isArray(thumbprintTemplate)) {
+    errors.push('thumbprintTemplate must be an array');
+  }
+  return errors;
+};
 
 router.get('/', protect, async (req, res) => {
   try {
@@ -34,6 +62,12 @@ router.post('/', async (req, res) => {
     console.log('Received visitor data:', req.body);
     const { name, email, phone, aadharNumber, purpose, department, personToMeet, photo, faceDescriptor, thumbprint, thumbprintTemplate } = req.body;
     console.log('Destructured data:', { name, email, phone, purpose, personToMeet });
+
+    const errors = validateVisitorPayload(req.body);
+    if (errors.length) {
+      return res.status(400).json({ message: errors.join('; ') });
+    }
+
     const uniqueId = uuidv4();
     console.log('Generated uniqueId:', uniqueId);
     const qrCodeData = JSON.stringify({ id: uniqueId, visitorId: null });
@@ -156,5 +190,8 @@ router.get('/qr/:qrCode', protect, async (req, res) => {
   }
 });
 
-module.exports = router;
+// Lightweight registration endpoint used by the public visitor form
+// Saves base64 image to disk and appends JSON record for demo purposes
+router.post('/register', registerVisitorSimple);
 
+module.exports = router;

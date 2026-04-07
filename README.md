@@ -152,8 +152,8 @@ curl -X POST http://localhost:5000/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Admin",
-    "email": "admin@college.com",
-    "password": "password123",
+    "email": "prince7079@gmail.com",
+    "password": "Prince7079@",
     "role": "admin"
   }'
 ```
@@ -245,6 +245,5 @@ Security notes:
 - Make sure MongoDB is not exposed publicly; use a managed DB or network restrictions.
 
 For detailed managed deployment steps, see `DEPLOY.md`.
-
 
 

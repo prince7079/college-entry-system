@@ -1,10 +1,13 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
-import { FiGrid, FiCamera, FiSmile, FiShield, FiClock, FiUsers, FiActivity, FiUserPlus } from 'react-icons/fi';
-import { IoFingerPrint } from 'react-icons/io5';
+import { FiGrid, FiCamera, FiSmile, IoFingerPrint, FiShield, FiClock, FiUsers, FiActivity, FiUserPlus } from 'react-icons/fi';
 
+/**
+ * Public marketing/landing page.
+ * Keep this file free of the registration form; that lives at /register.
+ */
 export default function Home() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -61,9 +64,6 @@ export default function Home() {
     const [success, setSuccess] = useState(null);
     const [qrCode, setQrCode] = useState(null);
     const [error, setError] = useState('');
-    const [cameraActive, setCameraActive] = useState(false);
-    const videoRef = useRef(null);
-    const canvasRef = useRef(null);
 
     const handleFileChange = (e) => {
       const selectedFile = e.target.files[0];
@@ -74,46 +74,6 @@ export default function Home() {
           setPhotoPreview(reader.result);
         };
         reader.readAsDataURL(selectedFile);
-      }
-    };
-
-    const startCamera = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          setCameraActive(true);
-        }
-      } catch (err) {
-        setError('Camera access denied or not available');
-      }
-    };
-
-    const capturePhoto = () => {
-      if (videoRef.current && canvasRef.current) {
-        const canvas = canvasRef.current;
-        const video = videoRef.current;
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(video, 0, 0);
-        const dataUrl = canvas.toDataURL('image/jpeg');
-        setPhotoPreview(dataUrl);
-        // Convert to blob for file
-        canvas.toBlob((blob) => {
-          const file = new File([blob], 'captured-photo.jpg', { type: 'image/jpeg' });
-          setFile(file);
-        });
-        stopCamera();
-      }
-    };
-
-    const stopCamera = () => {
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject;
-        const tracks = stream.getTracks();
-        tracks.forEach(track => track.stop());
-        setCameraActive(false);
       }
     };
 
@@ -353,7 +313,7 @@ export default function Home() {
               <a href="/login" className="btn btn-primary" style={{ padding: '16px 32px', fontSize: '16px' }}>
                 Admin Login
               </a>
-              <a href="/visitor" className="btn btn-success" style={{ padding: '16px 32px', fontSize: '16px' }}>
+              <a href="#register" className="btn btn-outline" style={{ padding: '16px 32px', fontSize: '16px' }}>
                 Register Visitor
               </a>
             </div>
@@ -397,9 +357,8 @@ export default function Home() {
                   </div>
                   <div style={inputGroupStyle}>
                     <input
-                      required
                       type="tel"
-                      placeholder="Phone Number *"
+                      placeholder="Phone Number"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       style={inputStyle}
@@ -408,29 +367,21 @@ export default function Home() {
                 </div>
                 <div style={inputGroupStyle}>
                   <input
-                    required
                     type="email"
-                    placeholder="Email *"
+                    placeholder="Email (optional)"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     style={inputStyle}
                   />
                 </div>
                 <div style={inputGroupStyle}>
-                  <select
-                    required
+                  <input
+                    type="text"
+                    placeholder="Purpose of Visit *"
                     value={formData.purpose}
                     onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
                     style={inputStyle}
-                  >
-                    <option value="">Select Purpose *</option>
-                    <option value="official">Official</option>
-                    <option value="personal">Personal</option>
-                    <option value="interview">Interview</option>
-                    <option value="meeting">Meeting</option>
-                    <option value="delivery">Delivery</option>
-                    <option value="other">Other</option>
-                  </select>
+                  />
                 </div>
                 <div style={inputGroupStyle}>
                   <input
@@ -443,59 +394,12 @@ export default function Home() {
                 </div>
                 <div style={inputGroupStyle}>
                   <label style={fileLabelStyle}>Photo (for face recognition):</label>
-                  <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileChange}
-                      style={{ ...fileInputStyle, flex: 1 }}
-                    />
-                    <button
-                      type="button"
-                      onClick={cameraActive ? stopCamera : startCamera}
-                      style={{
-                        padding: '12px',
-                        border: '2px dashed #cbd5e1',
-                        borderRadius: '12px',
-                        background: cameraActive ? '#fee2e2' : '#f8fafc',
-                        cursor: 'pointer',
-                        fontSize: '14px'
-                      }}
-                    >
-                      {cameraActive ? 'Stop Camera' : '📷 Camera'}
-                    </button>
-                  </div>
-                  {cameraActive && (
-                    <div style={{ marginBottom: '10px' }}>
-                      <video
-                        ref={videoRef}
-                        autoPlay
-                        style={{
-                          width: '100%',
-                          maxWidth: '300px',
-                          borderRadius: '12px',
-                          border: '2px solid #e2e8f0'
-                        }}
-                      />
-                      <br />
-                      <button
-                        type="button"
-                        onClick={capturePhoto}
-                        style={{
-                          marginTop: '10px',
-                          padding: '8px 16px',
-                          background: '#10b981',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '8px',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        Capture Photo
-                      </button>
-                    </div>
-                  )}
-                  <canvas ref={canvasRef} style={{ display: 'none' }} />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFileChange}
+                    style={fileInputStyle}
+                  />
                   {photoPreview && (
                     <img src={photoPreview} alt="Preview" style={previewStyle} />
                   )}
@@ -503,11 +407,11 @@ export default function Home() {
                 {error && <div style={errorStyle}>{error}</div>}
                 <button 
                   type="submit" 
-                  disabled={loading || !formData.name || !formData.email || !formData.phone || !formData.purpose || !formData.personToMeet} 
+                  disabled={loading || !formData.name || !formData.purpose || !formData.personToMeet} 
                   style={{
                     ...submitBtnStyle,
-                    opacity: loading || !formData.name || !formData.email || !formData.phone || !formData.purpose || !formData.personToMeet ? 0.6 : 1,
-                    cursor: loading || !formData.name || !formData.email || !formData.phone || !formData.purpose || !formData.personToMeet ? 'not-allowed' : 'pointer'
+                    opacity: loading || !formData.name || !formData.purpose || !formData.personToMeet ? 0.6 : 1,
+                    cursor: loading || !formData.name || !formData.purpose || !formData.personToMeet ? 'not-allowed' : 'pointer'
                   }}
                   className="btn btn-primary"
                 >

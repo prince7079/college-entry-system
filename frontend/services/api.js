@@ -12,10 +12,11 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/a
  * @returns {string|null} Token or null
  */
 const getToken = () => {
-  if (typeof window !== 'undefined') {
+  try {
     return localStorage.getItem('token');
+  } catch (e) {
+    return null;
   }
-  return null;
 };
 
 /**
@@ -23,8 +24,12 @@ const getToken = () => {
  * @param {string} token - JWT token
  */
 const setToken = (token) => {
-  if (typeof window !== 'undefined' && token) {
-    localStorage.setItem('token', token);
+  try {
+    if (token) {
+      localStorage.setItem('token', token);
+    }
+  } catch (e) {
+    // Ignore
   }
 };
 
@@ -225,6 +230,14 @@ export const getHealth = () => get('/health');
 export const getUsers = () => get('/auth/users');
 
 // ============================================
+// Visitor Registration (public)
+// ============================================
+
+export const registerVisitor = async (payload) => {
+  return await post('/visitor', payload);
+};
+
+// ============================================
 // Face Verification Methods
 // ============================================
 
@@ -292,6 +305,6 @@ export default {
   verifyFace,
   verifyThumbprint,
   verifyVisitor,
+  registerVisitor,
   API_BASE_URL,
 };
-
