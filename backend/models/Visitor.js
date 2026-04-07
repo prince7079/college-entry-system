@@ -18,6 +18,10 @@ const visitorSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  tax: {
+    type: String,
+    trim: true
+  },
   aadharNumber: {
     type: String,
     trim: true
@@ -46,6 +50,14 @@ const visitorSchema = new mongoose.Schema({
     default: ''
   },
   faceDescriptor: {
+    type: Array,
+    default: []
+  },
+  thumbprint: {
+    type: String,
+    default: ''
+  },
+  thumbprintTemplate: {
     type: Array,
     default: []
   },

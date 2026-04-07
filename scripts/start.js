@@ -18,7 +18,8 @@ const colors = {
 function startBackend() {
   console.log(colors.blue + '[Backend]' + colors.reset + ' Starting server on port 5001...');
   
-  const backendDir = path.join(__dirname, 'backend');
+  // __dirname is `scripts/`, so backend lives one level up
+  const backendDir = path.join(__dirname, '..', 'backend');
   const backend = spawn('npm', ['start'], {
     cwd: backendDir,
     shell: true,
@@ -44,7 +45,8 @@ function startBackend() {
 function startFrontend() {
   console.log(colors.blue + '[Frontend]' + colors.reset + ' Starting Next.js on port 3000...');
   
-  const frontendDir = path.join(__dirname, 'frontend');
+  // __dirname is `scripts/`, so frontend lives one level up
+  const frontendDir = path.join(__dirname, '..', 'frontend');
   const frontend = spawn('npm', ['run', 'dev'], {
     cwd: frontendDir,
     shell: true
@@ -94,4 +96,3 @@ process.on('exit', () => {
   backendProcess.kill();
   frontendProcess.kill();
 });
-

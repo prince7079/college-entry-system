@@ -12,10 +12,11 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/a
  * @returns {string|null} Token or null
  */
 const getToken = () => {
-  if (typeof window !== 'undefined') {
+  try {
     return localStorage.getItem('token');
+  } catch (e) {
+    return null;
   }
-  return null;
 };
 
 /**
@@ -23,8 +24,12 @@ const getToken = () => {
  * @param {string} token - JWT token
  */
 const setToken = (token) => {
-  if (typeof window !== 'undefined' && token) {
-    localStorage.setItem('token', token);
+  try {
+    if (token) {
+      localStorage.setItem('token', token);
+    }
+  } catch (e) {
+    // Ignore
   }
 };
 
@@ -213,8 +218,8 @@ export const del = async (endpoint) => {
 // ============================================
 
 /**
- * Get health status
- * @returns {Promise<object>} Health data
+ * Get health status {Promise<object>}
+ * @returns Health data
  */
 export const getHealth = () => get('/health');
 
@@ -223,6 +228,64 @@ export const getHealth = () => get('/health');
  * @returns {Promise<object>} List of users
  */
 export const getUsers = () => get('/auth/users');
+
+// ============================================
+// Visitor Registration (public)
+// ============================================
+
+export const registerVisitor = async (payload) => {
+  return await post('/visitor', payload);
+};
+
+// ============================================
+// Face Verification Methods
+// ============================================
+
+/**
+ * Verify visitor by face recognition
+ * @param {Array} faceDescriptor - Face descriptor from face-api.js
+ * @returns {Promise<object>} Verification result
+ */
+export const verifyFace = async (faceDescriptor) => {
+  return await fetchApi('/scan/verify/face', {
+    method: 'POST',
+    body: JSON.stringify({ faceDescriptor }),
+  });
+};
+
+// ============================================
+// Thumbprint Verification Methods
+// ============================================
+
+/**
+ * Verify visitor by thumbprint
+ * @param {Array} thumbprintTemplate - Fingerprint template
+ * @param {string} thumbprint - Fingerprint base64 image (optional)
+ * @returns {Promise<object>} Verification result
+ */
+export const verifyThumbprint = async (thumbprintTemplate, thumbprint) => {
+  return await fetchApi('/scan/verify/thumbprint', {
+    method: 'POST',
+    body: JSON.stringify({ thumbprintTemplate, thumbprint }),
+  });
+};
+
+// ============================================
+// Enhanced Verify Methods
+// ============================================
+
+/**
+ * Verify visitor with multiple methods
+ * @param {object} options - Verification options
+ * @returns {Promise<object>} Verification result
+ */
+export const verifyVisitor = async (options) => {
+  const { qrCode, faceDescriptor, thumbprintTemplate, thumbprint, method } = options;
+  return await fetchApi('/scan/verify', {
+    method: 'POST',
+    body: JSON.stringify({ qrCode, faceDescriptor, thumbprintTemplate, thumbprint, method }),
+  });
+};
 
 // ============================================
 // Export default API object for convenience
@@ -239,6 +302,9 @@ export default {
   delete: del,
   getHealth,
   getUsers,
+  verifyFace,
+  verifyThumbprint,
+  verifyVisitor,
+  registerVisitor,
   API_BASE_URL,
 };
-
